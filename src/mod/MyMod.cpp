@@ -3,8 +3,23 @@
 #include <filesystem>
 
 #include <pl/Mod.hpp>
+#include <pl/ModMenu.hpp>
 
 namespace clange_me {
+
+namespace {
+// tulisan di layar saat tombol ditekan
+void tampilkan(bool hidup) {
+    pl::modmenu::DrawCommand teks;
+    teks.type = pl::modmenu::DrawCommandType::Text;
+    teks.x = 100.0f;
+    teks.y = 200.0f;
+    teks.size = 40.0f;
+    teks.color = 0xFFFFFFFF;
+    teks.text = hidup ? "REKAM: HIDUP" : "REKAM: MATI";
+    pl::modmenu::submitDrawCommands("tes_rekam", {&teks, 1});
+}
+} // namespace
 
 ClangeMeMod &ClangeMeMod::instance() {
     static ClangeMeMod instance;
@@ -52,12 +67,33 @@ bool ClangeMeMod::enable() {
     }
 
     self.getLogger().info("Config message: {}", mConfig.message);
+
+    bool ok = pl::modmenu::ModuleBuilder("tes_rekam", "Tes Rekam")
+                  .description("Percobaan tombol di layar")
+                  .defaultEnabled(true)
+                  .registerModule();
+
+    ok = ok && pl::modmenu::ButtonBuilder("tes_tombol", "Tombol Rekam")
+                   .moduleId("tes_rekam")
+                   .label("REC")
+                   .behavior(pl::modmenu::ButtonBehavior::Toggle)
+                   .onEvent([](std::string_view, pl::modmenu::ButtonEvent event, float value) {
+                       if (event == pl::modmenu::ButtonEvent::StateChanged) {
+                           tampilkan(value > 0.5f);
+                       }
+                   })
+                   .registerButton();
+
+    if (!ok) {
+        self.getLogger().error("Gagal membuat tombol");
+    }
     return true;
 }
 
 bool ClangeMeMod::disable() {
     getSelf().getLogger().debug("Disabling...");
-    // Undo enable-time state here.
+    pl::modmenu::unregisterButton("tes_tombol");
+    pl::modmenu::unregisterModule("tes_rekam");
     return true;
 }
 
